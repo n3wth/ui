@@ -13,13 +13,13 @@ describe('NavLink', () => {
   it('applies default variant with inline color', () => {
     render(<NavLink href="/">Home</NavLink>)
     const link = screen.getByRole('link')
-    expect(link).toHaveStyle({ color: 'var(--color-white)' })
+    expect(link.style.color).toBe('var(--color-white)')
   })
 
   it('applies active pill variant style', () => {
     render(<NavLink href="/" isActive variant="pill">Home</NavLink>)
     const link = screen.getByRole('link')
-    expect(link).toHaveStyle({ color: 'var(--color-bg)' })
+    expect(link.style.color).toBe('var(--color-bg)')
   })
 
   it('applies pill variant', () => {
