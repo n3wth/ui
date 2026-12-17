@@ -13,7 +13,7 @@ import { Icon } from '../src/atoms/Icon'
 
 const navItems = [
   { label: 'Components', href: '/' },
-  { label: 'Docs', href: '/docs/getting-started' },
+  { label: 'Docs', href: '/docs' },
 ]
 
 export function SiteNav() {
