@@ -27,13 +27,24 @@ function renderModal(props: Partial<React.ComponentProps<typeof Modal>> = {}) {
 describe('Modal', () => {
   it('renders dialog with role="dialog"', () => {
     renderModal()
-    // The dialog is inside an aria-hidden backdrop, so we need hidden: true
-    expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Test Modal' })).toBeInTheDocument()
   })
 
   it('has aria-modal="true"', () => {
     renderModal()
-    expect(screen.getByRole('dialog', { hidden: true })).toHaveAttribute('aria-modal', 'true')
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true')
+  })
+
+  it('moves focus into the portal and returns it to the opener on close', () => {
+    const opener = document.createElement('button')
+    document.body.append(opener)
+    opener.focus()
+    const { rerender } = renderModal()
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
+    rerender(<Modal isOpen={false} onClose={vi.fn()}>Closed</Modal>)
+    expect(opener).toHaveFocus()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    opener.remove()
   })
 
   it('renders children', () => {
@@ -73,7 +84,7 @@ describe('Modal', () => {
         Content
       </Modal>
     )
-    expect(screen.getByRole('dialog', { hidden: true })).toHaveAttribute('aria-label', 'Custom label')
+    expect(screen.getByRole('dialog', { name: 'Custom label' })).toBeInTheDocument()
   })
 
   it('has displayName', () => {
@@ -81,28 +92,38 @@ describe('Modal', () => {
   })
 
   it('has no accessibility violations', async () => {
-    const { container } = render(
-      <div>
-        <Modal isOpen={true} onClose={vi.fn()} ariaLabel="Test modal">
-          <ModalHeader>
-            <ModalTitle>Test Modal</ModalTitle>
+    render(
+      <Modal isOpen onClose={vi.fn()}>
+        <ModalHeader>
+          <div>
+            <ModalTitle id="sample-title">Test Modal</ModalTitle>
             <ModalDescription>A test description</ModalDescription>
-            <ModalCloseButton />
-          </ModalHeader>
-          <ModalBody>Modal body content</ModalBody>
-          <ModalFooter>
-            <button>Cancel</button>
-            <button>Confirm</button>
-          </ModalFooter>
-        </Modal>
-      </div>
+          </div>
+          <ModalCloseButton />
+        </ModalHeader>
+        <ModalBody>Modal body content</ModalBody>
+        <ModalFooter>
+          <button>Cancel</button>
+          <button>Confirm</button>
+        </ModalFooter>
+      </Modal>
     )
-    const results = await axe(container)
+    const dialog = screen.getByRole('dialog', { name: 'Test Modal' })
+    expect(dialog).toHaveAccessibleDescription('A test description')
+    expect(dialog).toHaveAttribute('aria-labelledby', 'sample-title')
+    const results = await axe(dialog)
     expect(results).toHaveNoViolations()
   })
 })
 
 describe('ModalCloseButton', () => {
+  it('keeps a 44px hit target with the original 16px icon', () => {
+    render(<ModalCloseButton />)
+    const button = screen.getByRole('button', { name: 'Close' })
+    expect(button).toHaveClass('size-11', 'shrink-0')
+    expect(button.querySelector('svg')).toHaveAttribute('width', '16')
+  })
+
   it('renders with default aria-label "Close"', () => {
     render(<ModalCloseButton />)
     expect(screen.getByLabelText('Close')).toBeInTheDocument()

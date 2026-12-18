@@ -1,6 +1,9 @@
 import {
+  createContext,
   forwardRef,
+  useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useCallback,
   useId,
@@ -28,6 +31,22 @@ export interface ModalProps extends Omit<HTMLAttributes<HTMLDivElement>, 'role'>
   closeOnEscape?: boolean
   /** Accessible label for the modal (used if no Modal.Header is provided) */
   ariaLabel?: string
+}
+
+type RegisterId = (id: string | undefined) => void
+const ModalIds = createContext<{ title: RegisterId; description: RegisterId } | null>(null)
+
+// Register only mounted labels, including custom IDs and nested header content.
+function useModalId(kind: 'title' | 'description', id?: string) {
+  const register = useContext(ModalIds)?.[kind]
+  const generated = useId()
+  const resolved = id ?? generated
+  useLayoutEffect(() => {
+    if (!register) return
+    register(resolved)
+    return () => register(undefined)
+  }, [register, resolved])
+  return register ? resolved : id
 }
 
 const FOCUSABLE_SELECTOR =
@@ -58,8 +77,8 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(
     const internalRef = useRef<HTMLDivElement>(null)
     const panelRef = (ref as React.RefObject<HTMLDivElement>) || internalRef
     const previousActiveElement = useRef<HTMLElement | null>(null)
-    const labelId = useId()
-    const descriptionId = useId()
+    const [labelId, setLabelId] = useState<string>()
+    const [descriptionId, setDescriptionId] = useState<string>()
     const [mounted, setMounted] = useState(false)
     const [visible, setVisible] = useState(false)
 
@@ -121,7 +140,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(
 
     // Focus management
     useEffect(() => {
-      if (isOpen) {
+      if (isOpen && mounted) {
         previousActiveElement.current = document.activeElement as HTMLElement
         // Focus first focusable element in panel
         const panel = panelRef.current
@@ -137,7 +156,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(
         previousActiveElement.current.focus()
         previousActiveElement.current = null
       }
-    }, [isOpen, panelRef])
+    }, [isOpen, mounted, panelRef])
 
     // Focus trap
     const handleKeyDown = useCallback(
@@ -190,7 +209,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(
           'motion-reduce:transition-none'
         )}
         onClick={handleBackdropClick}
-        aria-hidden="true"
+        aria-hidden={isOpen ? undefined : true}
       >
         {/* Panel */}
         <div
@@ -220,12 +239,13 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(
             className
           )}
           onKeyDown={handleKeyDown}
-          // Pass through the label/description IDs via data attributes for sub-components
           data-modal-label-id={labelId}
           data-modal-description-id={descriptionId}
           {...props}
         >
-          {children}
+          <ModalIds.Provider value={{ title: setLabelId, description: setDescriptionId }}>
+            {children}
+          </ModalIds.Provider>
         </div>
       </div>,
       document.body
@@ -264,9 +284,10 @@ export interface ModalTitleProps extends HTMLAttributes<HTMLHeadingElement> {
 }
 
 export function ModalTitle({ children, as: Tag = 'h2', className, id, ...props }: ModalTitleProps) {
+  const titleId = useModalId('title', id)
   return (
     <Tag
-      id={id}
+      id={titleId}
       className={cn(
         'font-display text-lg font-semibold text-[var(--color-white)]',
         'tracking-tight',
@@ -286,9 +307,10 @@ export interface ModalDescriptionProps extends HTMLAttributes<HTMLParagraphEleme
 }
 
 export function ModalDescription({ children, className, id, ...props }: ModalDescriptionProps) {
+  const descriptionId = useModalId('description', id)
   return (
     <p
-      id={id}
+      id={descriptionId}
       className={cn(
         'text-sm text-[var(--color-grey-400)]',
         'mt-1',
@@ -364,7 +386,7 @@ export function ModalCloseButton({
       aria-label={ariaLabel}
       className={cn(
         'inline-flex items-center justify-center',
-        'w-8 h-8 rounded-lg',
+        'size-11 shrink-0 -m-1.5 rounded-lg',
         'text-[var(--color-grey-400)]',
         'hover:text-[var(--color-white)] hover:bg-[var(--glass-bg)]',
         'transition-colors duration-200',
