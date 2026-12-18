@@ -47,6 +47,22 @@ describe('Modal', () => {
     opener.remove()
   })
 
+  it('respects autofocus inside the portal without losing the opener', () => {
+    const opener = document.createElement('button')
+    document.body.append(opener)
+    opener.focus()
+    const { rerender } = render(
+      <Modal isOpen onClose={vi.fn()} ariaLabel="Search">
+        <ModalCloseButton />
+        <input autoFocus aria-label="Search terms" />
+      </Modal>
+    )
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    rerender(<Modal isOpen={false} onClose={vi.fn()}>Closed</Modal>)
+    expect(opener).toHaveFocus()
+    opener.remove()
+  })
+
   it('renders children', () => {
     renderModal()
     expect(screen.getByText('Test Modal')).toBeInTheDocument()

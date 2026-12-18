@@ -85,6 +85,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(
     // Mount/unmount with animation
     useEffect(() => {
       if (isOpen) {
+        previousActiveElement.current = document.activeElement as HTMLElement
         setMounted(true)
         // Trigger enter animation on next frame
         requestAnimationFrame(() => {
@@ -140,18 +141,12 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>(
 
     // Focus management
     useEffect(() => {
-      if (isOpen && mounted) {
-        previousActiveElement.current = document.activeElement as HTMLElement
-        // Focus first focusable element in panel
+      if (isOpen) {
         const panel = panelRef.current
-        if (panel) {
-          const firstFocusable = panel.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
-          if (firstFocusable) {
-            firstFocusable.focus()
-          } else {
-            panel.focus()
-          }
-        }
+        if (!mounted || !panel || panel.contains(document.activeElement)) return
+        const firstFocusable = panel.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
+        const target = firstFocusable ?? panel
+        target.focus()
       } else if (previousActiveElement.current) {
         previousActiveElement.current.focus()
         previousActiveElement.current = null
